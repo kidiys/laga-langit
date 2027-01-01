@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="id"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Laga Langit</title>
+<style>
+body{margin:0;overflow:hidden;font-family:sans-serif;color:#fff;touch-action:none;user-select:none;-webkit-user-select:none}
+#hud,#bantu{position:fixed;left:10px;text-shadow:0 1px 3px #000;pointer-events:none;white-space:pre-line}
+#hud{top:10px;font-size:18px}#bantu{bottom:10px;font-size:14px}
+button{position:fixed;width:64px;height:56px;border:0;border-radius:12px;background:#0008;color:#fff;font-weight:bold;touch-action:none;display:none}
+</style></head><body>
+<div id="hud">Memuat...</div>
+<div id="bantu">W/S: maju/mundur
+A/D: belok
+Spasi/Shift: naik/turun
+F: lempar/pukul
+1-4: ganti role
+R: main ulang · H: sembunyikan</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const RX=48,RZ=28,GX=40,NAMA=["Pelontar","Penjaga","Penghalau","Pemburu Kilat"];
+const POS=[[0,8,9,0],[0,12,12,-12],[0,12,12,12],[1,36,11,0],[2,20,10,-8],[2,20,10,8],[3,4,18,0]];
+const CINCIN=[[8,-5],[14,5]];
+const V=(x=0,y=0,z=0)=>new THREE.Vector3(x,y,z), acak=(a,b)=>a+Math.random()*(b-a);
+const scene=new THREE.Scene(); scene.background=new THREE.Color(0x7fb3e6);
+const cam=new THREE.PerspectiveCamera(75,1,0.1,500);
+const ren=new THREE.WebGLRenderer({antialias:true}); document.body.prepend(ren.domElement);
+function ukuran(){ren.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()}
+addEventListener("resize",ukuran); ukuran();
+scene.add(new THREE.HemisphereLight(0xffffff,0x556644,0.9));
+const surya=new THREE.DirectionalLight(0xffffff,0.5); surya.position.set(20,40,10); scene.add(surya);
+function benda(geo,warna,x,y,z,induk=scene){const m=new THREE.Mesh(geo,new THREE.MeshLambertMaterial({color:warna}));m.position.set(x,y,z);induk.add(m);return m}
+const bulat=r=>new THREE.SphereGeometry(r,16,12), tabung=(a,b,t)=>new THREE.CylinderGeometry(a,b,t,20);
+benda(tabung(1,1,1),0x2e7d46,0,-0.5,0).scale.set(RX+8,1,RZ+8);
+for(let i=0;i<16;i++){const a=Math.PI*2*i/16,x=Math.cos(a)*(RX+5),z=Math.sin(a)*(RZ+5);
+ benda(tabung(2,2.5,16),0xa1887f,x,8,z);benda(tabung(0,3,5),[0xc0392b,0x2471a3,0xb7950b,0x1e8449][i%4],x,18.5,z)}
+for(const s of[-1,1])for(const[t,z]of CINCIN){
+ benda(new THREE.TorusGeometry(2.4,0.22,10,32),0xf4d03f,GX*s,t,z).rotation.y=Math.PI/2;
+ benda(tabung(0.2,0.2,t-2.4),0xf4d03f,GX*s,(t-2.4)/2,z)}
+function penyihir(w){const n=new THREE.Group();scene.add(n);
+ benda(tabung(0.08,0.08,2.8),0x8d5524,0,0,0,n).rotation.x=Math.PI/2;
+ benda(tabung(0.1,0.4,0.9),0xd4a855,0,0,1.7,n).rotation.x=-Math.PI/2;
+ benda(tabung(0.15,0.55,1.2),w,0,0.65,0.1,n);benda(bulat(0.34),0xf1c27d,0,1.55,0,n);benda(tabung(0,0.42,0.6),w,0,2.05,0,n);return n}
+const unit=[];
+for(let tim=0;tim<2;tim++)for(const[peran,x,y,z]of POS){const rumah=V(tim?x:-x,y,z),n=penyihir(tim?0x2471a3:0xc0392b);n.position.copy(rumah);unit.push({n,tim,peran,rumah,pingsan:0})}
+let aku=unit[0];
+const tanda=benda(bulat(0.35),0xffffff,0,3,0,aku.n);
+const bola=benda(bulat(0.6),0xe67e22,0,10,0), emas=benda(bulat(0.35),0xffd700,0,20,0);
+const ganggu=[-10,10].map(z=>({n:benda(bulat(0.7),0x212121,0,12,z),laju:V(),tahan:5}));
+let pegang=null,laju=V(),tujuanEmas=V(0,18,0),skor=[0,0],waktu=180,jeda=0,muncul=20,yaw=-Math.PI/2,lama=0;
+function batasi(p){const e=Math.hypot(p.x/RX,p.z/RZ);if(e>1){p.x/=e;p.z/=e}p.y=Math.min(24,Math.max(1,p.y));return p}
+const gawang=(tim,dari)=>{const[t,z]=CINCIN[dari.z<0?0:1];return V(tim?-GX:GX,t,z)};
+function lempar(arah){pegang=null;laju=arah.clone().normalize().multiplyScalar(34);jeda=0.35}
+function pukul(u){for(const g of ganggu)if(g.n.position.distanceTo(u.n.position)<4.5){
+ const l=unit.filter(l=>l.tim!=u.tim&&l.peran!=2),t=l[Math.floor(Math.random()*l.length)];
+ g.laju=t.n.position.clone().sub(g.n.position).normalize().multiplyScalar(30);g.tahan=1.5}}
+const depan=()=>V(-Math.sin(yaw),0,-Math.cos(yaw));
+function aksi(){if(pegang===aku){const d=depan(),s=gawang(0,aku.n.position).sub(aku.n.position);lempar(d.angleTo(s)<0.8?s:d.setY(0.15))}else if(aku.peran==2)pukul(aku)}
+function role(p){const u=unit.find(u=>u.tim==0&&u.peran==p);u.n.add(tanda);aku=u}
+const tekan=new Set();
+addEventListener("keydown",e=>{if(e.code=="Space")e.preventDefault();tekan.add(e.code);if(e.repeat)return;
+ if(e.code=="KeyF")aksi();if(e.code=="KeyR")location.reload();
+ if(e.code=="KeyH")bantu.hidden=!bantu.hidden;
+ if(/^Digit[1-4]$/.test(e.code))role(e.code[5]-1)});
+addEventListener("keyup",e=>tekan.delete(e.code));
+addEventListener("blur",()=>tekan.clear());
+if(matchMedia("(pointer:coarse)").matches){bantu.hidden=true;
+ for(const[teks,kode,css]of[["MAJU","KeyW","left:78px;bottom:134px"],["MUNDUR","KeyS","left:78px;bottom:14px"],["KIRI","KeyA","left:10px;bottom:74px"],["KANAN","KeyD","left:146px;bottom:74px"],
+  ["NAIK","Space","right:10px;bottom:134px"],["TURUN","ShiftLeft","right:10px;bottom:14px"],["AKSI","","right:90px;bottom:74px"],["ROLE","","right:10px;top:10px"]]){
+  const b=document.createElement("button");b.textContent=teks;b.style.cssText=css+";display:block";document.body.append(b);
+  b.onpointerdown=e=>{e.preventDefault();if(teks=="AKSI")aksi();else if(teks=="ROLE")role((aku.peran+1)%4);else tekan.add(kode)};
+  b.onpointerup=b.onpointercancel=b.onpointerleave=()=>tekan.delete(kode)}}
+hud.onclick=()=>{if(waktu<=0)location.reload()};
+const t=k=>tekan.has(k)?1:0;
+function update(dt){
+ waktu-=dt;jeda-=dt;muncul-=dt;emas.visible=muncul<=0;
+ for(const u of unit){const p=u.n.position;u.pingsan-=dt;if(u.pingsan>0)continue;
+  if(u===aku){yaw+=(t("KeyA")-t("KeyD"))*2.2*dt;const a=depan().multiplyScalar(t("KeyW")-t("KeyS")*0.5);a.y=t("Space")-Math.max(t("ShiftLeft"),t("ShiftRight"));batasi(p.addScaledVector(a,18*dt));u.n.rotation.y=yaw;continue}
+  let s=u.rumah.clone();
+  if(u.peran==0){
+   if(pegang===u){s=gawang(u.tim,p);if(p.distanceTo(s)<14)lempar(s.clone().sub(p).add(V(acak(-2,2),acak(-2,3),acak(-2,2))))}
+   else if(!pegang||pegang.tim!=u.tim)s=bola.position.clone();
+   else s=pegang.n.position.clone().add(V(u.tim?-6:6,0,u.rumah.z))}
+  else if(u.peran==1){s.z=Math.max(-6,Math.min(6,bola.position.z));s.y=Math.max(7,Math.min(15,bola.position.y));if(pegang===u)lempar(V(-u.rumah.x,2,acak(-15,15)))}
+  else if(u.peran==2){s=ganggu[u.rumah.z<0?0:1].n.position.clone();if(p.distanceTo(s)<3)pukul(u)}
+  else if(emas.visible)s=emas.position.clone();
+  const d=s.sub(p);if(d.length()>0.5){u.n.rotation.y=Math.atan2(-d.x,-d.z);batasi(p.addScaledVector(d.normalize(),(u.peran==3?13:11)*dt))}}
+ const b=bola.position;
+ if(!pegang){const x0=b.x;laju.y-=6*dt;laju.multiplyScalar(1-0.5*dt);batasi(b.addScaledVector(laju,dt));if(b.y<=1)laju.y=Math.abs(laju.y)*0.6;
+  for(const s of[-1,1])if((x0-GX*s)*(b.x-GX*s)<0&&CINCIN.some(([y,z])=>Math.hypot(b.y-y,b.z-z)<2.2)){skor[s>0?0:1]+=10;b.set(0,10,0);laju.set(0,0,0)}
+  if(jeda<=0){const u=unit.find(u=>u.peran<=1&&u.pingsan<=0&&u.n.position.distanceTo(b)<2.2);if(u){pegang=u;jeda=0.8}}}
+ else{b.copy(pegang.n.position).add(V(0,0.6,0)).addScaledVector(V(-Math.sin(pegang.n.rotation.y),0,-Math.cos(pegang.n.rotation.y)),1.3);
+  if(jeda<=0){const u=unit.find(u=>u.tim!=pegang.tim&&u.peran==0&&u.pingsan<=0&&u.n.position.distanceTo(pegang.n.position)<2);if(u){pegang=u;jeda=1.2}}}
+ for(const g of ganggu){g.tahan-=dt;const p=g.n.position;
+  if(g.tahan<=0){let d=null;for(const u of unit)if(u.peran!=2&&(!d||p.distanceTo(u.n.position)<p.distanceTo(d)))d=u.n.position;g.laju.lerp(d.clone().sub(p).normalize().multiplyScalar(12),dt)}
+  batasi(p.addScaledVector(g.laju,dt));
+  for(const u of unit)if(u.peran!=2&&u.pingsan<=0&&p.distanceTo(u.n.position)<1.5){u.pingsan=1.5;g.tahan=4;g.laju.set(acak(-15,15),5,acak(-15,15));if(pegang===u){pegang=null;laju.set(0,0,0)}}}
+ if(emas.visible){const p=emas.position;
+  if(p.distanceTo(tujuanEmas)<2)tujuanEmas=batasi(V(acak(-RX,RX),acak(4,22),acak(-RZ,RZ)));
+  p.addScaledVector(tujuanEmas.clone().sub(p).normalize(),14*dt);
+  const u=unit.find(u=>u.peran==3&&u.n.position.distanceTo(p)<1.8);if(u){skor[u.tim]+=30;muncul=30;emas.visible=false}}
+}
+function putar(ms){const dt=Math.min(0.05,(ms-lama)/1000);lama=ms;
+ if(waktu>0)update(dt);
+ cam.position.copy(aku.n.position).addScaledVector(depan(),-9).add(V(0,4.5,0));
+ cam.lookAt(aku.n.position.clone().addScaledVector(depan(),5));
+ hud.textContent=waktu>0?`Merah ${skor[0]} - ${skor[1]} Biru | Waktu ${Math.ceil(waktu)}\nKamu: ${NAMA[aku.peran]}${pegang===aku?" (PEGANG BOLA)":""}`:`SELESAI  Merah ${skor[0]} - ${skor[1]} Biru\nKetuk tulisan ini atau tekan R untuk main lagi`;
+ hud.style.pointerEvents=waktu>0?"none":"auto";
+ ren.render(scene,cam);requestAnimationFrame(putar)}
+requestAnimationFrame(putar);
+</script></body></html>
