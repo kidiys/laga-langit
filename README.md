@@ -10,7 +10,9 @@ Langsung main di browser HP atau PC, tanpa install. Butuh internet. Di HP, mirin
 | Tombol | Fungsi |
 |---|---|
 | W / S | Maju / mundur |
-| A / D | Belok kiri / kanan |
+| Mouse | Arahkan pandangan (klik layar dulu, Esc untuk lepas) |
+| Klik kiri | Lempar / pukul |
+| A / D | Geser kiri / kanan |
 | Spasi / Shift | Naik / turun |
 | F | Lempar bola / pukul bola hitam |
 | 1 - 4 | Ganti role |
@@ -18,7 +20,7 @@ Langsung main di browser HP atau PC, tanpa install. Butuh internet. Di HP, mirin
 | R | Main ulang |
 
 ## 📱 Kontrol Android
-Tombol MAJU, MUNDUR, KIRI, KANAN, NAIK, TURUN, AKSI, dan ROLE muncul di layar.
+Tombol MAJU, MUNDUR, KIRI, KANAN, NAIK, TURUN, AKSI, dan ROLE muncul di layar. Geser jari di area kosong untuk mengarahkan pandangan.
 
 ## 🏆 Aturan
 - Gol ke cincin lawan: **10 poin**

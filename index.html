@@ -9,8 +9,11 @@ body{margin:0;overflow:hidden;font-family:sans-serif;color:#fff;touch-action:non
 button{position:fixed;width:64px;height:56px;border:0;border-radius:12px;background:#0008;color:#fff;font-weight:bold;touch-action:none;display:none}
 </style></head><body>
 <div id="hud">Memuat...</div>
-<div id="bantu">W/S: maju/mundur
-A/D: belok
+<div id="bantu">Klik layar: aktifkan mouse (Esc: lepas)
+Mouse: arahkan pandangan
+Klik kiri: lempar/pukul
+W/S: maju/mundur
+A/D: geser kiri/kanan
 Spasi/Shift: naik/turun
 F: lempar/pukul
 1-4: ganti role
@@ -46,15 +49,25 @@ let aku=unit[0];
 const tanda=benda(bulat(0.35),0xffffff,0,3,0,aku.n);
 const bola=benda(bulat(0.6),0xe67e22,0,10,0), emas=benda(bulat(0.35),0xffd700,0,20,0);
 const ganggu=[-10,10].map(z=>({n:benda(bulat(0.7),0x212121,0,12,z),laju:V(),tahan:5}));
-let pegang=null,laju=V(),tujuanEmas=V(0,18,0),skor=[0,0],waktu=180,jeda=0,muncul=20,yaw=-Math.PI/2,lama=0;
+let pegang=null,laju=V(),tujuanEmas=V(0,18,0),skor=[0,0],waktu=180,jeda=0,muncul=20,yaw=-Math.PI/2,pitch=0,lama=0;
 function batasi(p){const e=Math.hypot(p.x/RX,p.z/RZ);if(e>1){p.x/=e;p.z/=e}p.y=Math.min(24,Math.max(1,p.y));return p}
 const gawang=(tim,dari)=>{const[t,z]=CINCIN[dari.z<0?0:1];return V(tim?-GX:GX,t,z)};
 function lempar(arah){pegang=null;laju=arah.clone().normalize().multiplyScalar(34);jeda=0.35}
 function pukul(u){for(const g of ganggu)if(g.n.position.distanceTo(u.n.position)<4.5){
  const l=unit.filter(l=>l.tim!=u.tim&&l.peran!=2),t=l[Math.floor(Math.random()*l.length)];
  g.laju=t.n.position.clone().sub(g.n.position).normalize().multiplyScalar(30);g.tahan=1.5}}
-const depan=()=>V(-Math.sin(yaw),0,-Math.cos(yaw));
-function aksi(){if(pegang===aku){const d=depan(),s=gawang(0,aku.n.position).sub(aku.n.position);lempar(d.angleTo(s)<0.8?s:d.setY(0.15))}else if(aku.peran==2)pukul(aku)}
+const depan=()=>V(-Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),-Math.cos(yaw)*Math.cos(pitch));
+function putarPandang(dx,dy,peka){yaw-=dx*peka;pitch=Math.max(-1,Math.min(1,pitch-dy*peka))}
+const layar=ren.domElement;let geser=null;
+layar.addEventListener("pointerdown",e=>{
+ if(e.pointerType=="mouse"){if(document.pointerLockElement!==layar)layar.requestPointerLock();else if(e.button==0)aksi()}
+ else if(!geser)geser={id:e.pointerId,x:e.clientX,y:e.clientY}});
+addEventListener("pointermove",e=>{
+ if(document.pointerLockElement===layar)putarPandang(e.movementX,e.movementY,0.0025);
+ else if(geser&&e.pointerId==geser.id){putarPandang(e.clientX-geser.x,e.clientY-geser.y,0.006);geser.x=e.clientX;geser.y=e.clientY}});
+const lepas=e=>{if(geser&&e.pointerId==geser.id)geser=null};
+addEventListener("pointerup",lepas);addEventListener("pointercancel",lepas);
+function aksi(){if(pegang===aku){const d=depan(),s=gawang(0,aku.n.position).sub(aku.n.position);lempar(d.angleTo(s)<0.8?s:d.add(V(0,0.1,0)))}else if(aku.peran==2)pukul(aku)}
 function role(p){const u=unit.find(u=>u.tim==0&&u.peran==p);u.n.add(tanda);aku=u}
 const tekan=new Set();
 addEventListener("keydown",e=>{if(e.code=="Space")e.preventDefault();tekan.add(e.code);if(e.repeat)return;
@@ -74,7 +87,7 @@ const t=k=>tekan.has(k)?1:0;
 function update(dt){
  waktu-=dt;jeda-=dt;muncul-=dt;emas.visible=muncul<=0;
  for(const u of unit){const p=u.n.position;u.pingsan-=dt;if(u.pingsan>0)continue;
-  if(u===aku){yaw+=(t("KeyA")-t("KeyD"))*2.2*dt;const a=depan().multiplyScalar(t("KeyW")-t("KeyS")*0.5);a.y=t("Space")-Math.max(t("ShiftLeft"),t("ShiftRight"));batasi(p.addScaledVector(a,18*dt));u.n.rotation.y=yaw;continue}
+  if(u===aku){const a=depan().multiplyScalar(t("KeyW")-t("KeyS")*0.5).addScaledVector(V(Math.cos(yaw),0,-Math.sin(yaw)),t("KeyD")-t("KeyA"));a.y+=t("Space")-Math.max(t("ShiftLeft"),t("ShiftRight"));batasi(p.addScaledVector(a,18*dt));u.n.rotation.y=yaw;continue}
   let s=u.rumah.clone();
   if(u.peran==0){
    if(pegang===u){s=gawang(u.tim,p);if(p.distanceTo(s)<14)lempar(s.clone().sub(p).add(V(acak(-2,2),acak(-2,3),acak(-2,2))))}
@@ -101,7 +114,7 @@ function update(dt){
 }
 function putar(ms){const dt=Math.min(0.05,(ms-lama)/1000);lama=ms;
  if(waktu>0)update(dt);
- cam.position.copy(aku.n.position).addScaledVector(depan(),-9).add(V(0,4.5,0));
+ cam.position.copy(aku.n.position).addScaledVector(depan(),-9).add(V(0,3,0));
  cam.lookAt(aku.n.position.clone().addScaledVector(depan(),5));
  hud.textContent=waktu>0?`Merah ${skor[0]} - ${skor[1]} Biru | Waktu ${Math.ceil(waktu)}\nKamu: ${NAMA[aku.peran]}${pegang===aku?" (PEGANG BOLA)":""}`:`SELESAI  Merah ${skor[0]} - ${skor[1]} Biru\nKetuk tulisan ini atau tekan R untuk main lagi`;
  hud.style.pointerEvents=waktu>0?"none":"auto";
